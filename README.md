@@ -18,10 +18,26 @@ npm run build   # Node 22; modeli indirir, dist/slop-detector.zip üretir
 - **Kırmızı dalgalı çizgi:** klişe kalıp. Bölümün skorundan bağımsızdır.
 - **Simgedeki sayı:** sayfada işaretlenen bölüm sayısı. Simgeye tıklayınca liste açılır.
 
+## X (Twitter)
+
+X'te yalnızca gönderiler okunur: akış, gönderi sayfası, yorumlar, alıntılar, article'lar, profil ve arama. Mesajlar, bildirimler ve ayarlar atlanır. Eklenti yalnızca sayfaya yüklenmiş gönderileri görür, "Show more" ile kısaltılmış olanları sen açana kadar değerlendirmez.
+
+Font modeli kısa gönderilerde işe yaramadığı için X'te Slop Sans'ın ikinci modeli (MiniLM) kullanılır, article'larda font modeli kalır. Pencereden kapatılabilir. En az 25 kelime ister. 0,65 eşiğiyle ölçümümüz:
+
+| Metin | İşaretlenen |
+| --- | ---: |
+| 2014-2019 Bitcoin tweet'leri, 25-60 kelime (insan) | 966'da %2,6 |
+| Eski genel tweet'ler, 25-34 kelime (insan) | 77'de %5,2 |
+| Güncel modellerin LinkedIn gönderileri, 25-60 kelimeye kısaltılmış | 499'da %21 |
+| Aynı gönderiler, 61-160 kelime | 285'te %58 |
+
+Güncel modellerle yazılmış gerçek tweet verisi bulamadık; oranlar X'te farklı çıkabilir. Yanlış işaretler tanıtım dilinde yazılmış gönderilerde yoğunlaşıyor. Model çalışırken yaklaşık 400 MB bellek kullanır, 5 dakika iş gelmezse kapanır.
+
+X'in sayfa yapısı değişirse `extension/x.js` güncellenmelidir. Pencere bu durumda "Gönderi bulunamadı" der.
+
 ## Sınırlar
 
 - **Yalnızca İngilizce.** Türkçe ve diğer dillerdeki bölümler atlanır, haklarında sonuç verilmez.
-- **X/Twitter gibi kısa gönderilerde işe yaramaz.** 45 kelimeden kısa metin değerlendirilmez. Eşiği tweet'lere göre düşürmeyi denedik: 25-34 kelimede 2014-2019 tweet'lerinin yaklaşık %2'sini yanlış işaretleyen eşik, güncel modellerin yazdığı LinkedIn gönderilerinin de yalnızca %1'ini yakaladı.
 - **İşaret olmaması insan yazdı demek değildir.** Varsayılan eşik, güncel modellerin yazdığı LinkedIn gönderilerinin neredeyse hiçbirini yakalamadı (100 kelimelik 161 metinde %1).
 - İşaret bir üslup ipucudur, yazarlık kanıtı değildir. Slop Sans, bu eşikte kendi testindeki 1.850 insan metninin 47'sini (%2,5) yanlış işaretlediğini bildiriyor. Uzun sayfada birkaç yanlış işaret beklenir.
 - Metin kutuları, düzenlenebilir alanlar, kod, menüler, iframe ve shadow DOM içi taranmaz.
@@ -34,7 +50,7 @@ Gizlenmeye çalışmaz: sayfa isterse `CSS.highlights` üzerinden `slop-` ile ba
 
 ## Geliştirme
 
-`extension/scorer.js` fontun skorunu ve kalıp kurallarını JavaScript'e taşır. `background.js` modeli tek yerde tutar. `content.js` metni toplar ve CSS Custom Highlight API ile sayfanın DOM'una dokunmadan işaretler.
+`extension/scorer.js` fontun skorunu ve kalıp kurallarını JavaScript'e taşır. `background.js` modeli tek yerde tutar. `offscreen.js` MiniLM'i çalıştırır. `x.js` X'in gönderilerini ayırır. `content.js` metni toplar ve CSS Custom Highlight API ile sayfanın DOM'una dokunmadan işaretler.
 
 ```sh
 npm run build && npm test

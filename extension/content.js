@@ -3,12 +3,15 @@
   const MAX_WORDS = 160;
   const MIN_BLOCK_WORDS = 5;
   const RESCAN_DELAY = 1500;
+  const MIN_POST_WORDS = 25; // MiniLM was not reliable below this
+  const CACHE_LIMIT = 1000;
   const SKIP =
     'script,style,noscript,template,code,pre,kbd,textarea,input,select,button,nav,svg,math,iframe,' +
     '[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="navigation"],[aria-hidden="true"]';
 
   const host = location.hostname;
-  let settings = { disabledHosts: [], passages: true, phrases: true };
+  const onX = slopX.matches(host);
+  let settings = { disabledHosts: [], passages: true, phrases: true, postModel: true };
   let results = new Map(); // text -> verdict, so that a rescan only sends new text
   let phraseCache = new Map();
   let report = null;
@@ -21,7 +24,7 @@
   const countWords = (text) => text.trim().split(/\s+/).filter(Boolean).length;
 
   // Runs of text that belong to the same block element, in page order.
-  function collectBlocks() {
+  function collectBlocks(root) {
     const displays = new Map();
     const blockOf = (element) => {
       let e = element;
@@ -35,7 +38,7 @@
     };
     const blocks = [];
     let current;
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, (node) =>
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, (node) =>
       node.nodeType === Node.ELEMENT_NODE && node.matches(SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
     );
     while (walker.nextNode()) {
@@ -113,6 +116,34 @@
     };
   }
 
+  function readPage() {
+    const blocks = collectBlocks(document.body);
+    return { blocks, truncated: 0, ...buildPassages(blocks) };
+  }
+
+  // On X every post stands alone, and only posts are read.
+  function readX() {
+    const { posts, isPrivate } = slopX.read();
+    const page = { blocks: [], passages: [], tooShort: 0, truncated: 0, posts: posts.length, isPrivate };
+    for (const { kind, body, block, lang, truncated } of posts) {
+      if (body) {
+        const blocks = collectBlocks(body);
+        const { passages, tooShort } = buildPassages(blocks);
+        page.blocks.push(...blocks);
+        page.passages.push(...passages.map((p) => ({ ...p, kind })));
+        page.tooShort += tooShort;
+        continue;
+      }
+      page.blocks.push(block);
+      const text = slopX.clean(block.text);
+      if (truncated) page.truncated++;
+      // Told apart first: Chinese or Japanese has no spaces to count words by.
+      else if (!slopX.isForeign(lang) && countWords(text) < (settings.postModel ? MIN_POST_WORDS : MIN_WORDS)) page.tooShort++;
+      else page.passages.push({ parts: [{ block, start: 0, end: block.text.length }], text, kind, lang, isPost: settings.postModel });
+    }
+    return page;
+  }
+
   function clear() {
     for (const name of ['slop-passage', 'slop-phrase', 'slop-focus']) CSS.highlights.delete(name);
     flaggedRanges = [];
@@ -120,24 +151,33 @@
   }
 
   async function scan() {
-    const blocks = collectBlocks();
-    const { passages, tooShort } = buildPassages(blocks);
+    const page = onX ? readX() : readPage();
+    const { blocks, passages } = page;
     const newBlocks = [...new Set(blocks.map((b) => b.text))].filter((t) => !phraseCache.has(t));
-    const newPassages = [...new Set(passages.map((p) => p.text))].filter((t) => !results.has(t));
-    if (newBlocks.length || newPassages.length) {
-      const answer = await chrome.runtime.sendMessage({ type: 'analyse', blocks: newBlocks, passages: newPassages });
+    const unseen = [...new Map(passages.map((p) => [p.text, p])).values()].filter((p) => !results.has(p.text));
+    const newPosts = unseen.filter((p) => p.isPost).map(({ text, lang }) => ({ text, lang }));
+    const newPassages = unseen.filter((p) => !p.isPost).map((p) => p.text);
+    if (newBlocks.length || unseen.length) {
+      const answer = await chrome.runtime.sendMessage({
+        type: 'analyse',
+        blocks: newBlocks,
+        passages: newPassages,
+        posts: newPosts,
+      });
       if (!answer || answer.error) throw new Error(answer?.error ?? 'no answer');
       newBlocks.forEach((text, i) => phraseCache.set(text, answer.blocks[i]));
       newPassages.forEach((text, i) => results.set(text, answer.passages[i]));
+      newPosts.forEach(({ text }, i) => results.set(text, answer.posts[i]));
     }
-    // Forget text that has left the page (endless feeds).
-    phraseCache = new Map(blocks.map((b) => [b.text, phraseCache.get(b.text)]));
-    results = new Map(passages.map((p) => [p.text, results.get(p.text)]));
+    // Forget text that has left the page, but not at once: feeds drop posts and
+    // bring them back while scrolling.
+    if (phraseCache.size > CACHE_LIMIT) phraseCache = new Map(blocks.map((b) => [b.text, phraseCache.get(b.text)]));
+    if (results.size > CACHE_LIMIT) results = new Map(passages.map((p) => [p.text, results.get(p.text)]));
     if (!enabled()) return;
-    draw(blocks, passages, tooShort);
+    draw(page);
   }
 
-  function draw(blocks, passages, tooShort) {
+  function draw({ blocks, passages, tooShort, truncated, posts, isPrivate }) {
     const phraseRanges = [];
     const counts = new Map();
     for (const block of blocks) {
@@ -156,7 +196,10 @@
     CSS.highlights.set('slop-phrase', new Highlight(...(settings.phrases ? phraseRanges : [])));
     report = {
       scored: scored.length,
-      flagged: flagged.map((v) => v.text.replace(/\s+/g, ' ').slice(0, 140)),
+      flagged: flagged.map((v) => ({ text: v.text.replace(/\s+/g, ' ').slice(0, 140), kind: v.kind })),
+      truncated,
+      x: onX ? { posts, isPrivate, postModel: settings.postModel } : null,
+      minWords: onX && settings.postModel ? MIN_POST_WORDS : MIN_WORDS,
       tooShort: tooShort + verdicts.filter((v) => v.status === 'short').length,
       skipped: skipped.length,
       otherLanguages: [...new Set(skipped.map((v) => v.language))],
@@ -224,11 +267,12 @@
   }
 
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
-    if (message.type === 'report') respond({ host, enabled: enabled(), report });
+    if (message.type === 'report') respond({ host, onX, enabled: enabled(), report });
     if (message.type === 'focus') focusPassage(message.index);
   });
   chrome.storage.onChanged.addListener((changes) => {
     for (const [key, { newValue }] of Object.entries(changes)) if (key in settings) settings[key] = newValue;
+    if ('postModel' in changes) results.clear(); // the other model's verdicts
     apply();
   });
   chrome.storage.sync.get(settings).then((stored) => {

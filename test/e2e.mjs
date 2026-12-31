@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const read = (name) => readFileSync(new URL(`./fixtures/${name}.html`, import.meta.url));
 const extension = fileURLToPath(new URL('../extension', import.meta.url));
-const server = createServer((req, res) => res.setHeader('content-type', 'text/html').end(read(req.url === '/x' ? 'x' : 'page'))).listen(0);
+const server = createServer((req, res) => res.setHeader('content-type', 'text/html').end(read(req.url === '/x' ? 'x-legacy' : 'page'))).listen(0);
 const url = `http://localhost:${server.address().port}/`;
 const context = await chromium.launchPersistentContext('', {
   channel: 'chromium',
@@ -50,7 +50,7 @@ try {
   const first = await until((s) => s.report);
   assert.equal(first.report.scored, 2, 'AI and human articles are scored, Turkish is not');
   assert.equal(first.report.flagged.length, 1);
-  assert.match(first.report.flagged[0], /rapidly evolving/);
+  assert.match(first.report.flagged[0].text, /rapidly evolving/);
   assert.deepEqual(first.report.otherLanguages, ['tr']);
   assert.equal(first.badge, '1');
   assert.ok(!first.report.phrases.some(([p]) => p.includes('finds you well')), 'editable text is skipped');

@@ -1,9 +1,40 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><title>X-like feed</title>
-<!-- Mirrors how x.com nests posts: one article per post, text in spans. -->
-<main role="main"><section role="region"><div id="feed"></div></section></main>
+<!doctype html><html lang="en"><meta charset="utf-8"><title>X-like pages</title>
+<style>body{margin:0 auto;max-width:600px;font:15px/1.4 system-ui}li{list-style:none;border-bottom:1px solid #ddd;padding:10px}[lang]{white-space:pre-wrap}
+[data-slot="embedded-tweet-frame"]{border:1px solid #ccc;border-radius:12px;padding:8px}[data-slot="embedded-tweet-frame"] [lang]{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}</style>
+<!-- Mirrors the structure of x.com as observed in December 2026. All text is invented. -->
+<main><div data-top-chrome></div><section><ul data-virtualized id="feed"></ul></section></main>
+<aside><div data-navigation-stop><article><div dir="auto" lang="en"><span>I hope this email finds you well, says the sidebar.</span></div></article></div></aside>
 <script>
-const long = "In today's rapidly evolving digital landscape, businesses must embrace innovative solutions to stay competitive. Artificial intelligence plays a crucial role in this transformation, enabling organizations to streamline operations, enhance productivity, and deliver personalized experiences to their customers. By leveraging cutting-edge technologies, companies can unlock new opportunities for growth and foster a culture of continuous improvement."
-const posts = ["My cat has moved from the radiator to my laptop again, so I guess the boiler is out.", "I hope this email finds you well, said nobody who ever meant it.", "Bugün hava çok güzel, sahilde uzun uzun yürüdük ve çay içtik."]
-const add = (text) => document.querySelector('#feed').insertAdjacentHTML('beforeend', `<div data-testid="cellInnerDiv"><article role="article" data-testid="tweet"><div><div data-testid="tweetText" dir="auto" style="display:-webkit-box;-webkit-box-orient:vertical;white-space:pre-wrap"><span>${text}</span><div style="display:inline-flex"><span><a href="#">@someone</a></span></div></div></div></article></div>`)
-posts.forEach(add)
+const AI = 'Artificial intelligence is transforming the way we work, enabling teams to streamline operations and unlock new opportunities for growth. Embracing innovation today will empower organizations to thrive tomorrow and deliver lasting value to customers.'
+const AI2 = "Success isn't about working harder, it's about building systems that support your goals. By focusing on consistency, clarity and continuous learning, you can achieve meaningful progress and create a lasting impact on the people around you."
+const HUMAN = 'my cat moved from the radiator to my laptop again so i guess the boiler is out, rang the bloke who fixed it in march and he just laughed at me, twice, then hung up'
+const LONG = `In today's rapidly evolving digital landscape, businesses must embrace innovative solutions to stay competitive. Artificial intelligence plays a crucial role in this transformation, enabling organizations to streamline operations, enhance productivity, and deliver personalized experiences to their customers. By leveraging cutting-edge technologies, companies can unlock new opportunities for growth and foster a culture of continuous improvement.`
+let id = 100
+const text = (t, { lang = 'en', more = false, wrap = true } = {}) => `<div dir="auto" ${lang ? `lang="${lang}"` : ''}>${wrap ? `<span id="_r_${id}_-text"><span>${t}</span></span>` : `<span>${t}</span>`}${more ? '<button lang="en" type="button">Show more</button>' : ''}</div>`
+const post = (inner) => `<div id="_r_${++id}_" role="article" tabindex="0" data-navigation-stop data-href="/USER/status/${id}"><article role="none"><div data-post-avatar></div><a href="#"><div dir="auto"><span>Name</span></div></a><a href="#"><span dir="ltr">@user</span></a>${inner}</article></div>`
+const quote = (inner) => `<div data-slot="embedded-tweet-frame" role="link" tabindex="0" data-navigation-stop data-href="/USER/status/${++id}"><a aria-hidden="true" href="#"></a><article><div dir="auto">Name</div><span dir="ltr">@user</span>${inner}</article></div>`
+const row = (prefix, inner) => document.querySelector('#feed').insertAdjacentHTML('beforeend', `<li data-index="${id}" data-key="${prefix}-${id}">${inner}</li>`)
+const pages = {
+  '/home'() {
+    row('tweet', post(text(`${AI} https://t.co/abc @someone`)))
+    row('tweet', post(text(HUMAN) + quote(text(AI2, { wrap: false }))))
+    row('tweet', post(text(`${AI2}\n\nAnd there is`, { more: true })))
+    row('tweet', post(text('Let that sink in.', { lang: '' })))
+    row('tweet', post(text('今天天气很好，我们去公园散步，然后喝了一杯茶。'.repeat(3), { lang: 'zh' })))
+    row('tweet', post('<a data-engagement-action="media" href="#"></a>'))
+    row('tweet', post(quote('<div dir="auto">Article</div><div dir="auto">Ten words of a preview that only shows how the article starts</div>')))
+    row('who-to-follow', post(text(AI)))
+    row('cursor', post(text(AI)))
+  },
+  '/USER/status/1'() {
+    row('tweet', `<div data-navigation-stop><article>${text(HUMAN)}</article></div>`)
+    row('conversationthread', post(text(AI2)) + post(text('thanks!')))
+  },
+  '/USER/status/2'() {
+    row('tweet', `<div data-navigation-stop><article><h1 data-article-part="title">Title</h1><div data-article-part="body"><style>${'.a{color:red} '.repeat(200)}</style><div data-article-body-html><p><span>${LONG}</span></p><p><span>${LONG}</span></p></div></div></article></div>`)
+  },
+  '/messages/1'() { row('tweet', post(text(AI))) },
+  '/explore'() {},
+}
+pages[location.pathname]?.()
 </script></html>

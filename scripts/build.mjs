@@ -14,6 +14,8 @@ const FILES = {
   'source/training.txt': 'cfab741f12923a4ca309ea7d0783a9d800d368886d2a45ff8d07228b3653f1f5',
   'source/rank.json': '2f35b9506242bb522712f08ed1fedd14d7aecb668bc116bbcd7d48ab7611b99f',
   'dist/OFL.txt': '5dd548d31a85f756e01d63e00d7faf1e324103ed3e9102fcbbabf2cc2db6dd39',
+  'dist/neural.js': 'cb47e7885b4fa0e0ae9890b735962c883531fbeb79b89c65b3474a08bd0d901f',
+  'dist/ThirdPartyNotices.txt': 'cc1da6df7b037762a25ab77920be98e6dc0ca70a1aabe681db20b58b0cd602a3',
   'dist/EcoGPT-LICENSE.txt': 'db50269a43edeabfc14ed86771385b8594a3a4da6ffe739528fdf1d816495954',
 };
 
@@ -85,7 +87,7 @@ function contrasts() {
   return rules;
 }
 
-const [mined, cueLines, templates, training, rank, ofl, ecogpt] = await Promise.all(
+const [mined, cueLines, templates, training, rank, ofl, neural, notices, ecogpt] = await Promise.all(
   Object.keys(FILES).map(upstream),
 );
 const cues = new Set(CUES);
@@ -100,7 +102,9 @@ await mkdir('extension/data', { recursive: true });
 await mkdir('dist', { recursive: true });
 await writeFile('extension/data/rank.json', JSON.stringify({ threshold: model.threshold, weights: model.weights }));
 await writeFile('extension/data/phrases.json', JSON.stringify({ phrases: [...phrases], cues: CUES, contrasts: contrasts() }));
+await writeFile('extension/data/neural.js', neural);
 await writeFile('extension/licenses/SlopSans-OFL.txt', ofl);
+await writeFile('extension/licenses/ThirdPartyNotices.txt', notices);
 await writeFile('extension/licenses/EcoGPT-LICENSE.txt', ecogpt);
 await rm('dist/slop-detector.zip', { force: true });
 execFileSync('zip', ['-qr', '../dist/slop-detector.zip', '.'], { cwd: 'extension' });
