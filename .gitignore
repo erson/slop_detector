@@ -1,0 +1,5 @@
+extension/data/
+extension/licenses/*.txt
+dist/
+.cache/
+node_modules/

@@ -1,0 +1,10 @@
+/* Custom highlights paint over the text without touching the page's DOM. */
+::highlight(slop-passage) {
+  background-color: rgb(250 43 64 / 13%);
+}
+::highlight(slop-phrase) {
+  text-decoration: underline wavy #fa2b40 1.5px;
+}
+::highlight(slop-focus) {
+  background-color: rgb(250 43 64 / 38%);
+}

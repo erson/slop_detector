@@ -1,0 +1,86 @@
+const $ = (selector) => document.querySelector(selector);
+const form = $('form');
+const languageName = new Intl.DisplayNames('tr', { type: 'language' });
+
+const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+const settings = await chrome.storage.sync.get({ disabledHosts: [], passages: true, phrases: true });
+const ask = (message) => chrome.tabs.sendMessage(tab.id, message).catch(() => null);
+let host;
+
+function headline({ enabled, report }) {
+  if (!enabled) return ['Bu sitede kapalı', 'Taramak için aşağıdan aç.'];
+  if (!report) return ['Taranıyor…', ''];
+  const { scored, flagged, skipped, otherLanguages } = report;
+  if (!scored) {
+    if (otherLanguages.length) {
+      const names = otherLanguages.slice(0, 3).map((l) => (l === 'und' ? 'belirlenemeyen dil' : languageName.of(l))).join(', ');
+      return ['Değerlendirilemedi', `Model yalnızca İngilizce biliyor. Bu sayfada bulunan: ${names}.`];
+    }
+    return ['Değerlendirilecek metin yok', 'En az 45 kelimelik İngilizce bir bölüm gerekiyor.'];
+  }
+  const note = skipped ? ` İngilizce olmayan ${skipped} bölüm atlandı.` : '';
+  if (flagged.length) {
+    return ['AI üslubu taşıyan bölümler var', `${scored} İngilizce bölümden ${flagged.length} tanesi işaretlendi.${note}`];
+  }
+  // A few English footnotes must not clear a page that is mostly Turkish.
+  if (skipped > scored) return ['Sayfanın çoğu değerlendirilemedi', `Yalnızca ${scored} İngilizce bölüm tarandı, onlarda güçlü AI sinyali yok.${note}`];
+  return ['Güçlü AI sinyali yok', `${scored} İngilizce bölüm tarandı.${note}`];
+}
+
+function render(state) {
+  if (!state) {
+    $('#verdict').textContent = 'Bu sayfa taranamıyor';
+    $('#detail').textContent = 'Eklentiyi yeni yüklediysen sayfayı yenile. Chrome’un kendi sayfaları taranamaz.';
+    $('#site').hidden = true;
+    return;
+  }
+  host = state.host;
+  $('#site span').textContent = `${host} sitesinde tara`;
+  form.site.checked = state.enabled;
+  const [title, detail] = headline(state);
+  const flagged = state.report?.flagged ?? [];
+  const phrases = state.report?.phrases ?? [];
+  $('#verdict').textContent = title;
+  $('#verdict').classList.toggle('flagged', flagged.length > 0);
+  $('#detail').textContent = detail;
+  $('#passages').hidden = !flagged.length;
+  $('#passages ol').replaceChildren(
+    ...flagged.map((text, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = `${text}…`;
+      button.onclick = () => ask({ type: 'focus', index });
+      const item = document.createElement('li');
+      item.append(button);
+      return item;
+    }),
+  );
+  $('#phrases').hidden = !phrases.length;
+  $('#phrases ul').replaceChildren(
+    ...phrases.map(([phrase, count]) => {
+      const item = document.createElement('li');
+      item.textContent = count > 1 ? `${phrase} (${count})` : phrase;
+      return item;
+    }),
+  );
+}
+
+async function refresh() {
+  const state = await ask({ type: 'report' });
+  render(state);
+  if (state?.enabled && !state.report) setTimeout(refresh, 300);
+}
+
+form.passages.checked = settings.passages;
+form.phrases.checked = settings.phrases;
+form.onchange = async ({ target }) => {
+  if (target.name === 'site') {
+    const others = settings.disabledHosts.filter((h) => h !== host);
+    settings.disabledHosts = target.checked ? others : [...others, host];
+    await chrome.storage.sync.set({ disabledHosts: settings.disabledHosts });
+  } else {
+    await chrome.storage.sync.set({ [target.name]: target.checked });
+  }
+  setTimeout(refresh, 100);
+};
+refresh();

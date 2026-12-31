@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<title>Slop Detector</title>
+<link rel="stylesheet" href="popup.css">
+<main>
+  <h1 id="verdict">Taranıyor…</h1>
+  <p id="detail"></p>
+  <section id="passages" hidden>
+    <h2>İşaretli bölümler</h2>
+    <ol></ol>
+  </section>
+  <section id="phrases" hidden>
+    <h2>Klişe kalıplar</h2>
+    <ul></ul>
+  </section>
+  <form>
+    <label id="site"><input type="checkbox" name="site"> <span>Bu sitede tara</span></label>
+    <label><input type="checkbox" name="passages"> AI üsluplu bölümleri renklendir</label>
+    <label><input type="checkbox" name="phrases"> Klişelerin altını çiz</label>
+  </form>
+  <footer>
+    İşaret, üslup ipucudur; metni kimin yazdığını kanıtlamaz. Metin tarayıcından çıkmaz.
+    <a href="https://github.com/context-dot-dev/slopsans" target="_blank">Slop Sans</a> modeli,
+    <a href="https://ecogpt.com" target="_blank">EcoGPT</a>
+    <a href="https://huggingface.co/ecogpt/dualdet-v3-9b" target="_blank">DualDet-v3-9B</a>’den damıtıldı.
+  </footer>
+</main>
+<script src="popup.js" type="module"></script>
+</html>
