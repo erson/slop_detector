@@ -26,6 +26,12 @@ npm run build   # Node 22; modeli indirir, dist/slop-detector.zip üretir
 - İşaret bir üslup ipucudur, yazarlık kanıtı değildir. Slop Sans, bu eşikte kendi testindeki 1.850 insan metninin 47'sini (%2,5) yanlış işaretlediğini bildiriyor. Uzun sayfada birkaç yanlış işaret beklenir.
 - Metin kutuları, düzenlenebilir alanlar, kod, menüler, iframe ve shadow DOM içi taranmaz.
 
+## Sitede ne yapar, site ne görebilir
+
+Eklenti yalnızca okur: siteye istek göndermez, tıklamaz, yazmaz, kendiliğinden kaydırmaz ve sayfanın DOM'unu değiştirmez. Tek hareketi, listeden bir bölüme tıkladığında sayfayı oraya kaydırmaktır. Bunu `npm run test:e2e` denetler.
+
+Gizlenmeye çalışmaz: sayfa isterse `CSS.highlights` üzerinden `slop-` ile başlayan işaretleri görüp eklentinin kurulu olduğunu anlayabilir.
+
 ## Geliştirme
 
 `extension/scorer.js` fontun skorunu ve kalıp kurallarını JavaScript'e taşır. `background.js` modeli tek yerde tutar. `content.js` metni toplar ve CSS Custom Highlight API ile sayfanın DOM'una dokunmadan işaretler.

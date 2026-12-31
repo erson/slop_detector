@@ -19,6 +19,15 @@ const context = await chromium.launchPersistentContext('', {
 try {
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
   const page = await context.newPage();
+  // Everything the site could see the extension do: requests, input, scrolling.
+  const requests = [];
+  page.on('request', (request) => requests.push(request.url()));
+  await page.addInitScript(() => {
+    window.seen = [];
+    for (const type of ['scroll', 'click', 'mousemove', 'pointerdown', 'keydown', 'input', 'focusin']) {
+      addEventListener(type, () => window.seen.push(type), true);
+    }
+  });
   await page.goto(url);
   const before = await page.evaluate(() => document.body.outerHTML);
   const report = () =>
@@ -46,6 +55,15 @@ try {
   assert.equal(first.badge, '1');
   assert.ok(!first.report.phrases.some(([p]) => p.includes('finds you well')), 'editable text is skipped');
   assert.equal(await page.evaluate(() => document.body.outerHTML), before, 'the DOM is untouched');
+  assert.deepEqual(requests.filter((r) => !r.endsWith('/favicon.ico')), [url], 'no requests to the site');
+  assert.deepEqual(await page.evaluate(() => window.seen), [], 'no scrolling, clicking or typing');
+  if (process.env.PROBE) console.log('page sees', await page.evaluate(() => ({
+    highlights: [...CSS.highlights.keys()],
+    ranges: [...(CSS.highlights.get('slop-phrase') ?? [])].length,
+    chromeRuntime: typeof window.chrome?.runtime,
+    sheets: document.styleSheets.length,
+    style: getComputedStyle(document.querySelector('p'), '::highlight(slop-passage)').backgroundColor,
+  })));
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/page.png` });
 
   await page.evaluate(() => (document.querySelector('#late').innerHTML = '<p>We delve into the intricacies of innovation.</p>'));
