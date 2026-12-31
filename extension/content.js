@@ -79,8 +79,10 @@
     const passages = [];
     let pending = [];
     let words = 0;
+    let tooShort = 0;
     const flush = () => {
       if (words >= MIN_WORDS) passages.push(pending);
+      else if (words) tooShort++;
       pending = [];
       words = 0;
     };
@@ -102,10 +104,13 @@
       words += tokens.length - from;
     }
     flush();
-    return passages.map((parts) => ({
-      parts,
-      text: parts.map((p) => p.block.text.slice(p.start, p.end)).join('\n'),
-    }));
+    return {
+      tooShort,
+      passages: passages.map((parts) => ({
+        parts,
+        text: parts.map((p) => p.block.text.slice(p.start, p.end)).join('\n'),
+      })),
+    };
   }
 
   function clear() {
@@ -116,7 +121,7 @@
 
   async function scan() {
     const blocks = collectBlocks();
-    const passages = buildPassages(blocks);
+    const { passages, tooShort } = buildPassages(blocks);
     const newBlocks = [...new Set(blocks.map((b) => b.text))].filter((t) => !phraseCache.has(t));
     const newPassages = [...new Set(passages.map((p) => p.text))].filter((t) => !results.has(t));
     if (newBlocks.length || newPassages.length) {
@@ -129,10 +134,10 @@
     phraseCache = new Map(blocks.map((b) => [b.text, phraseCache.get(b.text)]));
     results = new Map(passages.map((p) => [p.text, results.get(p.text)]));
     if (!enabled()) return;
-    draw(blocks, passages);
+    draw(blocks, passages, tooShort);
   }
 
-  function draw(blocks, passages) {
+  function draw(blocks, passages, tooShort) {
     const phraseRanges = [];
     const counts = new Map();
     for (const block of blocks) {
@@ -152,6 +157,7 @@
     report = {
       scored: scored.length,
       flagged: flagged.map((v) => v.text.replace(/\s+/g, ' ').slice(0, 140)),
+      tooShort: tooShort + verdicts.filter((v) => v.status === 'short').length,
       skipped: skipped.length,
       otherLanguages: [...new Set(skipped.map((v) => v.language))],
       phrases: [...counts].sort((a, b) => b[1] - a[1]),

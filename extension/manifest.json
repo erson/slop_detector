@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Slop Detector",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Sayfalardaki İngilizce metinleri tarar, AI üslubu taşıyan bölümleri ve klişe kalıpları işaretler. Metin tarayıcından çıkmaz.",
   "minimum_chrome_version": "120",
   "permissions": ["storage"],

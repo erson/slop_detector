@@ -6,9 +6,9 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const fixture = readFileSync(new URL('./fixtures/page.html', import.meta.url));
+const read = (name) => readFileSync(new URL(`./fixtures/${name}.html`, import.meta.url));
 const extension = fileURLToPath(new URL('../extension', import.meta.url));
-const server = createServer((_, res) => res.setHeader('content-type', 'text/html').end(fixture)).listen(0);
+const server = createServer((req, res) => res.setHeader('content-type', 'text/html').end(read(req.url === '/x' ? 'x' : 'page'))).listen(0);
 const url = `http://localhost:${server.address().port}/`;
 const context = await chromium.launchPersistentContext('', {
   channel: 'chromium',
@@ -65,6 +65,19 @@ try {
   assert.equal(off.badge, '');
   await popup.locator('[name=site]').check();
   await until((s) => s.enabled && s.report?.flagged.length === 1);
+
+  // Posts are separate people's words: never joined, and short ones are explained.
+  await page.goto(`${url}x`);
+  const feed = await until((s) => s.report);
+  assert.equal(feed.report.scored, 0);
+  assert.equal(feed.report.tooShort, 3);
+  assert.ok(feed.report.phrases.length, 'clichés are still found in short posts');
+  await popup.reload();
+  await popup.getByText('Metinler değerlendirmek için kısa').waitFor();
+  await popup.getByText('3 kısa metin 45 kelimeyi bulmadığı için').waitFor();
+  if (process.env.SHOT) await popup.screenshot({ path: `${process.env.SHOT}/popup-x.png` });
+  await page.evaluate(() => add(long));
+  await until((s) => s.report.flagged.length === 1);
   console.log('e2e ok');
 } finally {
   await context.close();

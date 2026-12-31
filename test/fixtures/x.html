@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>X-like feed</title>
+<!-- Mirrors how x.com nests posts: one article per post, text in spans. -->
+<main role="main"><section role="region"><div id="feed"></div></section></main>
+<script>
+const long = "In today's rapidly evolving digital landscape, businesses must embrace innovative solutions to stay competitive. Artificial intelligence plays a crucial role in this transformation, enabling organizations to streamline operations, enhance productivity, and deliver personalized experiences to their customers. By leveraging cutting-edge technologies, companies can unlock new opportunities for growth and foster a culture of continuous improvement."
+const posts = ["My cat has moved from the radiator to my laptop again, so I guess the boiler is out.", "I hope this email finds you well, said nobody who ever meant it.", "Bugün hava çok güzel, sahilde uzun uzun yürüdük ve çay içtik."]
+const add = (text) => document.querySelector('#feed').insertAdjacentHTML('beforeend', `<div data-testid="cellInnerDiv"><article role="article" data-testid="tweet"><div><div data-testid="tweetText" dir="auto" style="display:-webkit-box;-webkit-box-orient:vertical;white-space:pre-wrap"><span>${text}</span><div style="display:inline-flex"><span><a href="#">@someone</a></span></div></div></div></article></div>`)
+posts.forEach(add)
+</script></html>

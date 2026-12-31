@@ -10,21 +10,23 @@ let host;
 function headline({ enabled, report }) {
   if (!enabled) return ['Bu sitede kapalı', 'Taramak için aşağıdan aç.'];
   if (!report) return ['Taranıyor…', ''];
-  const { scored, flagged, skipped, otherLanguages } = report;
+  const { scored, flagged, tooShort, skipped, otherLanguages } = report;
+  const notes = [];
+  if (tooShort) notes.push(`${tooShort} kısa metin 45 kelimeyi bulmadığı için değerlendirilmedi.`);
+  if (skipped) {
+    const names = otherLanguages.slice(0, 3).map((l) => (l === 'und' ? 'belirlenemeyen dil' : languageName.of(l)));
+    notes.push(`${skipped} bölüm İngilizce olmadığı için atlandı (${names.join(', ')}).`);
+  }
+  if (flagged.length) {
+    return ['AI üslubu taşıyan bölümler var', `${scored} İngilizce bölümden ${flagged.length} tanesi işaretlendi.`, ...notes];
+  }
   if (!scored) {
-    if (otherLanguages.length) {
-      const names = otherLanguages.slice(0, 3).map((l) => (l === 'und' ? 'belirlenemeyen dil' : languageName.of(l))).join(', ');
-      return ['Değerlendirilemedi', `Model yalnızca İngilizce biliyor. Bu sayfada bulunan: ${names}.`];
-    }
+    if (tooShort > skipped) return ['Metinler değerlendirmek için kısa', ...notes];
+    if (skipped) return ['Metinler İngilizce değil', ...notes];
     return ['Değerlendirilecek metin yok', 'En az 45 kelimelik İngilizce bir bölüm gerekiyor.'];
   }
-  const note = skipped ? ` İngilizce olmayan ${skipped} bölüm atlandı.` : '';
-  if (flagged.length) {
-    return ['AI üslubu taşıyan bölümler var', `${scored} İngilizce bölümden ${flagged.length} tanesi işaretlendi.${note}`];
-  }
-  // A few English footnotes must not clear a page that is mostly Turkish.
-  if (skipped > scored) return ['Sayfanın çoğu değerlendirilemedi', `Yalnızca ${scored} İngilizce bölüm tarandı, onlarda güçlü AI sinyali yok.${note}`];
-  return ['Güçlü AI sinyali yok', `${scored} İngilizce bölüm tarandı.${note}`];
+  // A miss is not a clean bill: the model catches few AI-written social posts.
+  return ['Güçlü AI sinyali bulunmadı', `${scored} İngilizce bölüm tarandı. Bu, insan yazdı demek değildir.`, ...notes];
 }
 
 function render(state) {
@@ -37,12 +39,12 @@ function render(state) {
   host = state.host;
   $('#site span').textContent = `${host} sitesinde tara`;
   form.site.checked = state.enabled;
-  const [title, detail] = headline(state);
+  const [title, ...details] = headline(state);
   const flagged = state.report?.flagged ?? [];
   const phrases = state.report?.phrases ?? [];
   $('#verdict').textContent = title;
   $('#verdict').classList.toggle('flagged', flagged.length > 0);
-  $('#detail').textContent = detail;
+  $('#detail').textContent = details.join('\n');
   $('#passages').hidden = !flagged.length;
   $('#passages ol').replaceChildren(
     ...flagged.map((text, index) => {

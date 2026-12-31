@@ -21,6 +21,8 @@ npm run build   # Node 22; modeli indirir, dist/slop-detector.zip üretir
 ## Sınırlar
 
 - **Yalnızca İngilizce.** Türkçe ve diğer dillerdeki bölümler atlanır, haklarında sonuç verilmez.
+- **X/Twitter gibi kısa gönderilerde işe yaramaz.** 45 kelimeden kısa metin değerlendirilmez. Eşiği tweet'lere göre düşürmeyi denedik: 25-34 kelimede 2014-2019 tweet'lerinin yaklaşık %2'sini yanlış işaretleyen eşik, güncel modellerin yazdığı LinkedIn gönderilerinin de yalnızca %1'ini yakaladı.
+- **İşaret olmaması insan yazdı demek değildir.** Varsayılan eşik, güncel modellerin yazdığı LinkedIn gönderilerinin neredeyse hiçbirini yakalamadı (100 kelimelik 161 metinde %1).
 - İşaret bir üslup ipucudur, yazarlık kanıtı değildir. Slop Sans, bu eşikte kendi testindeki 1.850 insan metninin 47'sini (%2,5) yanlış işaretlediğini bildiriyor. Uzun sayfada birkaç yanlış işaret beklenir.
 - Metin kutuları, düzenlenebilir alanlar, kod, menüler, iframe ve shadow DOM içi taranmaz.
 
